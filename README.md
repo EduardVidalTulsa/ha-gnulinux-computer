@@ -186,7 +186,7 @@ automation:
 
 | Feature | Needs |
 |---|---|
-| pacman updates | `pacman-contrib` (`checkupdates`) |
+| pacman updates | `pacman-contrib` (`checkupdates`) and `fakeroot`, which `checkupdates` needs but `pacman-contrib` does not depend on. Both are installed automatically (`pacman -S --needed`, through sudo) the first time one is missing. Other distributions need no extra packages to list updates. |
 | Alpine | `sudo`, or `doas` with `permit nopass`; OpenRC services are detected automatically |
 | Location | `gpsd` (`gpspipe`), or ModemManager with GPS enabled (`mmcli --location-enable-gps-raw`) |
 | eSIM | `lpac` built with the driver your modem needs (MBIM/QMI builds are not always packaged); its `LPAC_*` settings go in `/etc/default/lpac`. **Set the UIM slot of the eSIM** (e.g. `LPAC_APDU_MBIM_UIM_SLOT=2`): with the default slot lpac switches the modem to slot 1 and the connection drops. |

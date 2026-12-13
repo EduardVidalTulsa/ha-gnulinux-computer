@@ -68,6 +68,8 @@ from .remote import (
     StatusData,
     check_script,
     detect_backends,
+    missing_prereq_packages,
+    prereq_install_script,
     install_script,
     parse_check,
     parse_containers,
@@ -338,6 +340,24 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
 
     async def _check(self) -> UpdatesData:
         detect = await self.client.run(DETECT_SCRIPT, timeout=30)
+        if missing := missing_prereq_packages(str(detect.stdout)):
+            # e.g. Arch without fakeroot: `checkupdates` fails there and every
+            # check would look like "up to date". Install the helpers once.
+            names = " ".join(missing)
+            try:
+                res = await self.client.run(prereq_install_script(missing), timeout=300)
+                if res.ok:
+                    _LOGGER.info("Installed %s on %s", names, self.client.host)
+                else:
+                    _LOGGER.warning(
+                        "Could not install %s on %s: %s",
+                        names,
+                        self.client.host,
+                        (res.stderr.strip() or str(res.stdout).strip())[-300:],
+                    )
+            except CommandError as err:
+                _LOGGER.warning("Could not install %s on %s: %s", names, self.client.host, err)
+            detect = await self.client.run(DETECT_SCRIPT, timeout=30)
         tools = detect_backends(str(detect.stdout), self.client.is_root)
         data = UpdatesData(tools=tools, checked_at=dt_util.utcnow())
 

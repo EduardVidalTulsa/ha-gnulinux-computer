@@ -718,7 +718,7 @@ class BackendResult:
 
 
 DETECT_SCRIPT = r"""
-for c in pacman checkupdates yay paru dnf5 dnf yum microdnf rpm-ostree bootc zypper apt-get apk flatpak snap fwupdmgr; do
+for c in pacman checkupdates fakeroot yay paru dnf5 dnf yum microdnf rpm-ostree bootc zypper apt-get apk flatpak snap fwupdmgr; do
   command -v "$c" >/dev/null 2>&1 && echo "$c"
 done
 # Image-based systems (Fedora Atomic/Silverblue/CoreOS, RHEL image mode)
@@ -735,7 +735,7 @@ def detect_backends(text: str, is_root: bool) -> dict[str, str]:
     """Return backend key -> helper tool from the detect script output."""
     tools = set(text.split())
     found: dict[str, str] = {}
-    if "pacman" in tools and "checkupdates" in tools:
+    if "pacman" in tools:
         found[BACKEND_PACMAN] = "pacman"
     if not is_root:
         if "yay" in tools:
@@ -762,6 +762,29 @@ def detect_backends(text: str, is_root: bool) -> dict[str, str]:
     if "fwupdmgr" in tools:
         found[BACKEND_FIRMWARE] = "fwupdmgr"
     return found
+
+
+# Helper programs a backend needs on the computer for *checking* updates, as
+# (command, package) pairs. Only pacman needs any: `checkupdates` comes from
+# pacman-contrib and calls `fakeroot` (base-devel), which pacman-contrib does not
+# depend on. apt, dnf, zypper and apk list updates with their own tools.
+BACKEND_PREREQS: dict[str, tuple[tuple[str, str], ...]] = {
+    BACKEND_PACMAN: (("checkupdates", "pacman-contrib"), ("fakeroot", "fakeroot")),
+}
+
+
+def missing_prereq_packages(text: str) -> list[str]:
+    """Packages to install, from the detect script output (empty: nothing missing)."""
+    tools = set(text.split())
+    missing: list[str] = []
+    if "pacman" in tools:
+        missing += [pkg for cmd, pkg in BACKEND_PREREQS[BACKEND_PACMAN] if cmd not in tools]
+    return missing
+
+
+def prereq_install_script(packages: list[str]) -> str:
+    """Command that installs the missing helper packages (pacman systems)."""
+    return "$SUDO pacman -S --needed --noconfirm --noprogressbar " + " ".join(packages)
 
 
 def check_script(backend: str, tool: str) -> str:
