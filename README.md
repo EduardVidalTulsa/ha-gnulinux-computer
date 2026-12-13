@@ -184,12 +184,14 @@ automation:
 
 ## Requirements on the computer
 
+Nothing here is needed to connect a computer: it only needs SSH and a POSIX shell. The rows below are per feature, and **the hardware ones are optional**: a computer without a GNSS receiver or a mobile modem needs none of the location, eSIM or mobile data parts and simply does not get those entities. They only apply if the computer has the hardware *and* you want that feature.
+
 | Feature | Needs |
 |---|---|
 | pacman updates | `pacman-contrib` (`checkupdates`) and `fakeroot`, which `checkupdates` needs but `pacman-contrib` does not depend on. Both are installed automatically (`pacman -S --needed`, through sudo) the first time one is missing. Other distributions need no extra packages to list updates. |
 | Alpine | `sudo`, or `doas` with `permit nopass`; OpenRC services are detected automatically |
-| Location | `gpsd` (`gpspipe`), or ModemManager with GPS enabled (`mmcli --location-enable-gps-raw`) |
-| eSIM | `lpac` built with the driver your modem needs (MBIM/QMI builds are not always packaged); its `LPAC_*` settings go in `/etc/default/lpac`. **Set the UIM slot of the eSIM** (e.g. `LPAC_APDU_MBIM_UIM_SLOT=2`): with the default slot lpac switches the modem to slot 1 and the connection drops. |
+| Location *(optional, only with a GNSS receiver or a 4G/5G modem with GPS)* | `gpsd` (`gpspipe`), or ModemManager with GPS enabled (`mmcli --location-enable-gps-raw`) |
+| eSIM *(optional, only with a 4G/5G modem and an eSIM)* | `lpac` built with the driver your modem needs (MBIM/QMI builds are not always packaged); its `LPAC_*` settings go in `/etc/default/lpac`. **Set the UIM slot of the eSIM** (e.g. `LPAC_APDU_MBIM_UIM_SLOT=2`): with the default slot lpac switches the modem to slot 1 and the connection drops. |
 | AUR | `yay` or `paru`; does not work when logging in as `root` |
 | Screenshots | `spectacle`, `gnome-screenshot`, `grim`, `import` or `scrot` |
 | Suspend / hibernate | working sleep states (hibernate needs swap + `resume`) |
