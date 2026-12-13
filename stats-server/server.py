@@ -17,6 +17,8 @@ ACTIVE_DAYS = 30
 EXPIRE_DAYS = 90
 MAX_BODY = 1024
 PMS = {"pacman", "aur", "dnf", "ostree", "zypper", "apt", "apk", "flatpak", "snap", "firmware"}
+FAMILY = {"pacman": "Arch", "apt": "Debian", "dnf": "Red Hat", "ostree": "Red Hat", "zypper": "SUSE", "apk": "Alpine"}
+EXTRAS = {"aur": "AUR", "flatpak": "Flatpak", "snap": "Snap", "firmware": "Firmware (fwupd)"}
 ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 VER_RE = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")
 OS_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,31}$")
@@ -58,17 +60,23 @@ def stats() -> dict:
         (now - ACTIVE_DAYS * 86400,),
     ).fetchall()
     out = {"computers": len(rows), "active_days": ACTIVE_DAYS, "versions": {}, "distros": {},
-           "package_managers": {}, "architectures": {}, "reporting_distro": 0}
+           "package_managers": {}, "families": {}, "extras": {}, "architectures": {},
+           "reporting_distro": 0}
     for ver, level, os_id, pm, arch in rows:
         out["versions"][ver] = out["versions"].get(ver, 0) + 1
         if level == "distro":
             out["reporting_distro"] += 1
             out["distros"][os_id] = out["distros"].get(os_id, 0) + 1
             out["architectures"][arch] = out["architectures"].get(arch, 0) + 1
-            for p in (pm or "").split(","):
-                if p:
-                    out["package_managers"][p] = out["package_managers"].get(p, 0) + 1
-    for k in ("versions", "distros", "package_managers", "architectures"):
+            pms = [p for p in (pm or "").split(",") if p]
+            for p in pms:
+                out["package_managers"][p] = out["package_managers"].get(p, 0) + 1
+            for fam in {FAMILY[p] for p in pms if p in FAMILY}:  # once per computer
+                out["families"][fam] = out["families"].get(fam, 0) + 1
+            for p in pms:
+                if p in EXTRAS:
+                    out["extras"][EXTRAS[p]] = out["extras"].get(EXTRAS[p], 0) + 1
+    for k in ("versions", "distros", "package_managers", "families", "extras", "architectures"):
         out[k] = dict(sorted(out[k].items(), key=lambda kv: -kv[1]))
     return out
 
@@ -86,8 +94,9 @@ def page(s: dict) -> str:
         f"<p>Active in the last {s['active_days']} days, counted from anonymous opt-in reports "
         f"({s['reporting_distro']} of them share their distribution). Computers whose owners "
         "left telemetry off are not counted, so the real number is higher.</p>"
+        + table("Family (by its base package manager)", s["families"])
         + table("Distribution", s["distros"])
-        + table("Package manager (a computer can have several)", s["package_managers"])
+        + table("Also installed (extra sources, on top of the family's own: a computer can have several)", s["extras"])
         + table("Architecture", s["architectures"])
         + table("Integration version", s["versions"])
         + '<p><a href="https://github.com/EduardVidalTulsa/ha-gnulinux-computer">ha-gnulinux-computer</a></p>'
