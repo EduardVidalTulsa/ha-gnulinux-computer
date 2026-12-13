@@ -25,6 +25,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
 from .client import AuthFailed, CannotConnect, LinuxClient, fetch_host_key, load_private_key
+from .telemetry import CONF_TELEMETRY, TELEMETRY_LEVELS, TELEMETRY_OFF
 from .const import (
     AUTH_GENERATE,
     AUTH_KEY_FILE,
@@ -516,6 +517,15 @@ class GLOptionsFlow(OptionsFlow):
                     default=current.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
                 ): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=10, max=1440, step=5, unit_of_measurement="min")
+                ),
+                vol.Optional(
+                    CONF_TELEMETRY, default=current.get(CONF_TELEMETRY, TELEMETRY_OFF)
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=TELEMETRY_LEVELS,
+                        translation_key="telemetry",
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
                 ),
                 vol.Optional(
                     CONF_STATUS_INTERVAL,

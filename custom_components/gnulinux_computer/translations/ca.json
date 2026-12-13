@@ -84,10 +84,12 @@
           "allow_poweroff": "Permet apagar",
           "commands": "Ordres personalitzades",
           "public_ip": "Detecta la IP pública (l'ordinador ho pregunta a api.ipify.org)",
-          "ip_location": "Ubicació aproximada per la IP pública quan no hi ha GPS (pregunta a ipwho.is)"
+          "ip_location": "Ubicació aproximada per la IP pública quan no hi ha GPS (pregunta a ipwho.is)",
+          "telemetry": "Informe d'ús anònim"
         },
         "data_description": {
-          "commands": "Una per línia: `Nom = ordre de shell`. Cadascuna es converteix en un botó i es pot executar amb l'acció run_command. Fes servir `$SUDO` per executar com a root, p. ex. `Còpia = $SUDO systemctl start backup.service`. Temps màxim: 5 minuts."
+          "commands": "Una per línia: `Nom = ordre de shell`. Cadascuna es converteix en un botó i es pot executar amb l'acció run_command. Fes servir `$SUDO` per executar com a root, p. ex. `Còpia = $SUDO systemctl start backup.service`. Temps màxim: 5 minuts.",
+          "telemetry": "Desactivat: no s'envia res. Bàsic: només que aquest ordinador existeix (id aleatori + versió). Distribució: a més, la distribució, els gestors de paquets i l'arquitectura. Mai IPs, noms ni paquets."
         }
       },
       "wol_computer": {
@@ -136,6 +138,13 @@
         "local": "Difusió des de Home Assistant (mateixa xarxa)",
         "computer": "A través d'un altre ordinador de la integració",
         "mikrotik": "A través d'un router MikroTik (SSH)"
+      }
+    },
+    "telemetry": {
+      "options": {
+        "off": "Desactivat",
+        "basic": "Bàsic (recompte)",
+        "distro": "Distribució, gestors de paquets, arquitectura"
       }
     }
   },

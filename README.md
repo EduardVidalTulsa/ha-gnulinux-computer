@@ -210,6 +210,29 @@ Nothing here is needed to connect a computer: it only needs SSH and a POSIX shel
 | Suspend / hibernate | working sleep states (hibernate needs swap + `resume`) |
 | Wake-on-LAN | WoL enabled in the firmware and network card |
 
+## Installed computers (optional, anonymous statistics)
+
+[![Computers reporting](https://img.shields.io/endpoint?url=https%3A%2F%2Fstats.lestudi.com%2Fv1%2Fbadge%2Fcomputers.json)](https://stats.lestudi.com/)
+
+The author would like to know how many computers use this integration and on which
+distributions, to decide what to test. **It is off by default** and you choose, for each
+computer, how much to share (*Settings → Devices & services → GNU+Linux Computer →
+Configure → Anonymous usage report*):
+
+| Level | What is sent |
+|---|---|
+| **Off** (default) | Nothing. |
+| **Basic** | A random id (created once for that computer, kept in Home Assistant) and the integration version. It only counts the computer. |
+| **Distribution** | The above plus the distribution id (`arch`, `debian`, `fedora`...), the package managers found (`pacman`, `apt`, `dnf`, `flatpak`...) and the CPU architecture. |
+
+Never sent: host name, IP address, user, keys, packages, services, location or the
+machine-id. At most one report per computer per day, to `https://stats.lestudi.com`;
+the receiver does not log IP addresses and its code is in this repository
+(`stats-server/`). A computer that stops reporting disappears from the counts after
+30 days. The live totals, by distribution, package manager, architecture and version,
+are at <https://stats.lestudi.com/> (JSON: `/v1/stats.json`). Computers whose owners
+leave it off are not counted, so the real number is higher.
+
 ## Security
 
 The SSH user is root-equivalent on the computer: Home Assistant can upgrade
@@ -256,6 +279,10 @@ Integració per controlar ordinadors GNU/Linux des de Home Assistant per SSH:
   **Les derivades també funcionen** (Manjaro, EndeavourOS, CachyOS, Linux Mint,
   Pop!_OS, Raspberry Pi OS, Rocky, AlmaLinux...): es detecta el gestor de paquets,
   no el nom de la distribució.
+- **Estadístiques anònimes opcionals** (desactivades per defecte): per a cada ordinador
+  tries si no envies res, només el recompte (id aleatori + versió) o també la
+  distribució, els gestors de paquets i l'arquitectura. Mai IPs, noms ni paquets.
+  Vegeu la secció *Installed computers*.
 - **Ordres personalitzades** per ordinador: cada una és un botó i es pot
   executar amb l'acció `run_command`.
 - **Una sola clau SSH** per a tots els ordinadors (`/config/.ssh/gnulinux_computer`):

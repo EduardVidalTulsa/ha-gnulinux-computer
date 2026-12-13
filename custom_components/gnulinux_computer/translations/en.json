@@ -84,10 +84,12 @@
           "allow_poweroff": "Allow power off",
           "commands": "Custom commands",
           "public_ip": "Detect the public IP (the computer asks api.ipify.org)",
-          "ip_location": "Approximate location from the public IP when there is no GPS (asks ipwho.is)"
+          "ip_location": "Approximate location from the public IP when there is no GPS (asks ipwho.is)",
+          "telemetry": "Anonymous usage report"
         },
         "data_description": {
-          "commands": "One per line: `Name = shell command`. Each becomes a button and can be run with the run_command action. Use `$SUDO` to run as root, e.g. `Backup = $SUDO systemctl start backup.service`. Timeout: 5 minutes."
+          "commands": "One per line: `Name = shell command`. Each becomes a button and can be run with the run_command action. Use `$SUDO` to run as root, e.g. `Backup = $SUDO systemctl start backup.service`. Timeout: 5 minutes.",
+          "telemetry": "Off: nothing is sent. Basic: only that this computer exists (random id + version). Distribution: also its distribution, package managers and architecture. Never IPs, names or packages."
         }
       },
       "wol_computer": {
@@ -136,6 +138,13 @@
         "local": "Broadcast from Home Assistant (same network)",
         "computer": "Through another computer of this integration",
         "mikrotik": "Through a MikroTik router (SSH)"
+      }
+    },
+    "telemetry": {
+      "options": {
+        "off": "Off",
+        "basic": "Basic (count)",
+        "distro": "Distribution, package managers, architecture"
       }
     }
   },

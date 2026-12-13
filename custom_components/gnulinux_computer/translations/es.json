@@ -84,10 +84,12 @@
           "allow_poweroff": "Permitir apagar",
           "commands": "Comandos personalizados",
           "public_ip": "Detectar la IP pública (el ordenador pregunta a api.ipify.org)",
-          "ip_location": "Ubicación aproximada por la IP pública cuando no hay GPS (pregunta a ipwho.is)"
+          "ip_location": "Ubicación aproximada por la IP pública cuando no hay GPS (pregunta a ipwho.is)",
+          "telemetry": "Informe de uso anónimo"
         },
         "data_description": {
-          "commands": "Uno por línea: `Nombre = comando de shell`. Cada uno se convierte en un botón y puede ejecutarse con la acción run_command. Usa `$SUDO` para ejecutar como root, p. ej. `Backup = $SUDO systemctl start backup.service`. Tiempo máximo: 5 minutos."
+          "commands": "Uno por línea: `Nombre = comando de shell`. Cada uno se convierte en un botón y puede ejecutarse con la acción run_command. Usa `$SUDO` para ejecutar como root, p. ej. `Backup = $SUDO systemctl start backup.service`. Tiempo máximo: 5 minutos.",
+          "telemetry": "Desactivado: no se envía nada. Básico: solo que este ordenador existe (id aleatorio + versión). Distribución: además su distribución, gestores de paquetes y arquitectura. Nunca IPs, nombres ni paquetes."
         }
       },
       "wol_computer": {
@@ -136,6 +138,13 @@
         "local": "Difusión desde Home Assistant (misma red)",
         "computer": "A través de otro ordenador de esta integración",
         "mikrotik": "A través de un router MikroTik (SSH)"
+      }
+    },
+    "telemetry": {
+      "options": {
+        "off": "Desactivado",
+        "basic": "Básico (recuento)",
+        "distro": "Distribución, gestores de paquetes, arquitectura"
       }
     }
   },

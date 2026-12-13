@@ -1,0 +1,17 @@
+[Unit]
+Description=GNU+Linux Computer anonymous usage counter
+After=network.target
+
+[Service]
+User=glc-stats
+ExecStart=/usr/bin/python3 /opt/glc-stats/server.py
+StateDirectory=glc-stats
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/glc-stats
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

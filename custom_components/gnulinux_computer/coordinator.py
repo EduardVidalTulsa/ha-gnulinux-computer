@@ -46,6 +46,7 @@ from .const import (
 )
 from .power import SLOW_INTERVAL, PowerValues, RaplTracker, compute as compute_power
 from .registry import check_digests, locate_ip
+from .telemetry import CONF_TELEMETRY, TELEMETRY_OFF, async_report
 from .remote import (
     JOBS_RUNNING_SCRIPT,
     PACMAN_PREFLIGHT,
@@ -329,7 +330,23 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
                 return self.data
             raise UpdateFailed(str(err)) from err
         await self._notify(data)
+        await self._report_usage(data)
         return data
+
+    async def _report_usage(self, data: UpdatesData) -> None:
+        """Optional anonymous usage report (off unless the user chose a level)."""
+        level = self.config_entry.options.get(CONF_TELEMETRY, TELEMETRY_OFF)
+        if level == TELEMETRY_OFF:
+            return
+        try:
+            from homeassistant.loader import async_get_integration
+
+            version = str((await async_get_integration(self.hass, DOMAIN)).version)
+            await async_report(
+                self.hass, self.config_entry.entry_id, level, version, self.client, list(data.tools)
+            )
+        except Exception:  # noqa: BLE001 - never let telemetry break the update check
+            _LOGGER.debug("Usage report failed", exc_info=True)
 
     @callback
     def status_changed(self) -> None:
