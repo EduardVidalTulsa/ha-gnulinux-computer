@@ -39,7 +39,11 @@
         "data": {
           "allow_suspend": "Permet suspendre (RAM)",
           "allow_hibernate": "Permet hibernar (disc)",
-          "allow_poweroff": "Permet apagar"
+          "allow_poweroff": "Permet apagar",
+          "telemetry": "Informe d'ús anònim"
+        },
+        "data_description": {
+          "telemetry": "Bàsic: només un id aleatori i la versió, per comptar ordinadors. Distribució: també la distribució, els gestors de paquets i l'arquitectura. Desactivat: res. Mai IPs, noms ni paquets. Es pot canviar després a Configura."
         }
       },
       "reauth_confirm": {

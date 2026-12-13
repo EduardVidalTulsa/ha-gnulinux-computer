@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Eduard Vidal Tulsà
-"""Optional anonymous usage report (off by default, chosen per computer).
+"""Anonymous usage report, chosen per computer (new computers start at basic, older ones at off).
 
 Levels:
   off     nothing is sent (default)

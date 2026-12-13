@@ -25,7 +25,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector
 
 from .client import AuthFailed, CannotConnect, LinuxClient, fetch_host_key, load_private_key
-from .telemetry import CONF_TELEMETRY, TELEMETRY_LEVELS, TELEMETRY_OFF
+from .telemetry import CONF_TELEMETRY, TELEMETRY_BASIC, TELEMETRY_LEVELS, TELEMETRY_OFF
 from .const import (
     AUTH_GENERATE,
     AUTH_KEY_FILE,
@@ -420,6 +420,15 @@ class GLConfigFlow(ConfigFlow, domain=DOMAIN):
                         vol.Required(CONF_ALLOW_SUSPEND, default=can_suspend): bool,
                         vol.Required(CONF_ALLOW_HIBERNATE, default=can_hibernate): bool,
                         vol.Required(CONF_ALLOW_POWEROFF, default=True): bool,
+                        # New computers start with the anonymous count; computers
+                        # configured before 0.5.1 keep "off" until their owner chooses.
+                        vol.Required(CONF_TELEMETRY, default=TELEMETRY_BASIC): selector.SelectSelector(
+                            selector.SelectSelectorConfig(
+                                options=TELEMETRY_LEVELS,
+                                translation_key="telemetry",
+                                mode=selector.SelectSelectorMode.DROPDOWN,
+                            )
+                        ),
                     }
                 ),
                 description_placeholders={

@@ -39,7 +39,11 @@
         "data": {
           "allow_suspend": "Allow suspend (RAM)",
           "allow_hibernate": "Allow hibernate (disk)",
-          "allow_poweroff": "Allow power off"
+          "allow_poweroff": "Allow power off",
+          "telemetry": "Anonymous usage report"
+        },
+        "data_description": {
+          "telemetry": "Basic: only a random id and the version, to count computers. Distribution: also distribution, package managers and architecture. Off: nothing. Never IPs, names or packages. You can change it later in Configure."
         }
       },
       "reauth_confirm": {

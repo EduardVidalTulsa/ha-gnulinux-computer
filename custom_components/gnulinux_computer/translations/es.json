@@ -39,7 +39,11 @@
         "data": {
           "allow_suspend": "Permitir suspender (RAM)",
           "allow_hibernate": "Permitir hibernar (disco)",
-          "allow_poweroff": "Permitir apagar"
+          "allow_poweroff": "Permitir apagar",
+          "telemetry": "Informe de uso anónimo"
+        },
+        "data_description": {
+          "telemetry": "Básico: solo un id aleatorio y la versión, para contar ordenadores. Distribución: también la distribución, gestores de paquetes y arquitectura. Desactivado: nada. Nunca IPs, nombres ni paquetes. Se puede cambiar después en Configurar."
         }
       },
       "reauth_confirm": {
