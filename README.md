@@ -14,6 +14,19 @@ Works on **Arch**, **Debian/Ubuntu** (.deb), **Fedora/RHEL/CentOS/openSUSE**
 (.rpm, including image-based systems) and **Alpine**; with systemd, OpenRC or
 SysV init.
 
+**Derivatives work too.** The integration looks for the package manager, not for
+the distribution name, so anything built on a supported family is covered:
+
+| Family | Package manager | Examples |
+|---|---|---|
+| Arch | pacman (+ yay/paru for the AUR) | Manjaro, EndeavourOS, CachyOS, Garuda, SteamOS, Arch Linux ARM |
+| Debian | apt | Ubuntu, Linux Mint, Pop!_OS, Raspberry Pi OS, Kali, Armbian, Proxmox |
+| Red Hat | dnf5, dnf, yum, microdnf; rpm-ostree / bootc | Fedora, RHEL, CentOS Stream, Rocky, AlmaLinux, Silverblue, CoreOS |
+| SUSE | zypper | openSUSE Leap, Tumbleweed, SLES |
+| Alpine | apk | Alpine, postmarketOS |
+
+Flatpak, Snap and firmware (fwupd) are detected on any of them.
+
 *[Català a sota](#català)*
 
 ## Features
@@ -240,6 +253,9 @@ Integració per controlar ordinadors GNU/Linux des de Home Assistant per SSH:
 - **Sortida de l'última actualització** (sensor *Darrera actualització* i acció `update_log`); les actualitzacions corren en segon pla a la màquina.
 - Funciona a **Arch**, **Debian/Ubuntu** (.deb), **Fedora/RHEL/CentOS/openSUSE**
   (.rpm, també els sistemes d'imatge amb rpm-ostree/bootc) i **Alpine**.
+  **Les derivades també funcionen** (Manjaro, EndeavourOS, CachyOS, Linux Mint,
+  Pop!_OS, Raspberry Pi OS, Rocky, AlmaLinux...): es detecta el gestor de paquets,
+  no el nom de la distribució.
 - **Ordres personalitzades** per ordinador: cada una és un botó i es pot
   executar amb l'acció `run_command`.
 - **Una sola clau SSH** per a tots els ordinadors (`/config/.ssh/gnulinux_computer`):
