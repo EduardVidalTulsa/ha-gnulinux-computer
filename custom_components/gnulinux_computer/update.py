@@ -231,13 +231,33 @@ class PackagesUpdate(_Base):
         self._attr_title = BACKEND_LABELS.get(backend, backend)
         if backend == BACKEND_FIRMWARE:
             # Not part of "update all": stays visible on its own.
-            self._attr_supported_features = UpdateEntityFeature.RELEASE_NOTES
             self._attr_entity_registry_enabled_default = True
 
     @property
     def _result(self):
         data = self.coordinator.data
         return data.backends.get(self._target) if data else None
+
+    @property
+    def _tpm_luks(self) -> list[str]:
+        """Volumes that a firmware update would stop unlocking by TPM."""
+        res = self._result
+        return res.tpm_luks if res else []
+
+    @property
+    def supported_features(self) -> UpdateEntityFeature:
+        """No install button when it would lock a TPM-bound LUKS volume."""
+        if self._tpm_luks:
+            return UpdateEntityFeature.RELEASE_NOTES
+        return self._attr_supported_features
+
+    async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
+        """Install, unless it would lock a TPM-bound LUKS volume."""
+        if self._tpm_luks:
+            raise HomeAssistantError(
+                "Firmware no instal·lat: hi ha LUKS lligat al TPM (mira les notes)"
+            )
+        await super().async_install(version, backup, **kwargs)
 
     @property
     def available(self) -> bool:
@@ -288,7 +308,19 @@ class PackagesUpdate(_Base):
             return f"**Error:** `{res.error}`"
         if not res.packages:
             return "Cap actualització pendent."
-        return _package_table(res.packages)
+        table = _package_table(res.packages)
+        if self._target != BACKEND_FIRMWARE:
+            return table
+        if self._tpm_luks:
+            found = "\n".join(f"- `{v}`" for v in self._tpm_luks)
+            return (
+                "**No es pot instal·lar des d'aquí:** hi ha discos LUKS que es desbloquegen "
+                f"amb el TPM (o no s'ha pogut comprovar):\n\n{found}\n\n"
+                "Un firmware nou canvia els PCR i a la pròxima arrencada demanaria la "
+                "contrasenya. Fes-ho a mà amb `sudo fwupdmgr update`, tenint la contrasenya i "
+                "un teclat a l'abast, i després torna a enrolar el TPM.\n\n" + table
+            )
+        return "Pot caldre reiniciar perquè s'apliqui.\n\n" + table
 
 
 class ContainerUpdate(_Base):

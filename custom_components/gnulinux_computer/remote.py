@@ -715,6 +715,8 @@ class BackendResult:
     key: str
     packages: list[Package] = field(default_factory=list)
     error: str | None = None
+    # Firmware only: LUKS volumes unlocked by the TPM ("<device> <reason>").
+    tpm_luks: list[str] = field(default_factory=list)
 
 
 DETECT_SCRIPT = r"""
@@ -787,6 +789,45 @@ def prereq_install_script(packages: list[str]) -> str:
     return "$SUDO pacman -S --needed --noconfirm --noprogressbar " + " ".join(packages)
 
 
+# Firmware updates (BIOS, Secure Boot dbx...) change the TPM's PCRs, so a LUKS
+# volume bound to them (systemd-cryptenroll, Clevis) stops unlocking by itself
+# and a headless computer never comes back. Prints one "@tpm-luks <device>
+# <reason>" line per such volume. When it cannot tell, it says so as a finding.
+TPM_LUKS_SCRIPT = r"""glc_tpm_luks() {
+  if ! command -v lsblk >/dev/null 2>&1; then echo "@tpm-luks ? unknown"; return 0; fi
+  if grep -v '^[[:space:]]*#' /etc/crypttab 2>/dev/null | grep -q 'tpm2-device='; then
+    echo "@tpm-luks /etc/crypttab tpm2-device"
+  fi
+  lsblk -rnpo NAME,FSTYPE | awk '$2 == "crypto_LUKS" { print $1 }' | sort -u | while read -r dev; do
+    if ! dump=$($SUDO cryptsetup luksDump "$dev" 2>/dev/null </dev/null) || [ -z "$dump" ]; then
+      echo "@tpm-luks $dev unknown"
+    elif printf '%s\n' "$dump" | grep -q '^[[:space:]]*[0-9]*: systemd-tpm2'; then
+      pcrs=$(printf '%s\n' "$dump" | sed -n 's/^[[:space:]]*tpm2-hash-pcrs:[[:space:]]*//p' | head -n 1)
+      echo "@tpm-luks $dev systemd-tpm2 PCR ${pcrs:-?}"
+    elif command -v clevis >/dev/null 2>&1; then
+      # Also covers LUKS1, where luksDump does not show the binding.
+      pins=$($SUDO clevis luks list -d "$dev" 2>/dev/null </dev/null)
+      case "$pins" in
+        *tpm2*) echo "@tpm-luks $dev clevis tpm2" ;;
+        "") printf '%s\n' "$dump" | grep -q '^[[:space:]]*[0-9]*: clevis' && echo "@tpm-luks $dev unknown" ;;
+      esac
+    elif printf '%s\n' "$dump" | grep -q '^[[:space:]]*[0-9]*: clevis'; then
+      echo "@tpm-luks $dev unknown"
+    fi
+  done
+}
+"""
+
+
+def parse_tpm_luks(text: str) -> list[str]:
+    """LUKS volumes a firmware update would lock, from the check output."""
+    return [
+        line.removeprefix("@tpm-luks ").strip()
+        for line in text.splitlines()
+        if line.startswith("@tpm-luks ")
+    ]
+
+
 def check_script(backend: str, tool: str) -> str:
     """Command that lists pending updates for a backend."""
     return {
@@ -814,7 +855,7 @@ def check_script(backend: str, tool: str) -> str:
         ),
         BACKEND_SNAP: "snap refresh --list 2>/dev/null; exit 0",
         BACKEND_FIRMWARE: (
-            "$SUDO fwupdmgr refresh >/dev/null 2>&1; "
+            TPM_LUKS_SCRIPT + "glc_tpm_luks; $SUDO fwupdmgr refresh >/dev/null 2>&1; "
             "fwupdmgr get-updates --json 2>/dev/null; exit 0"
         ),
     }[backend]
@@ -846,7 +887,22 @@ def install_script(backend: str, tool: str) -> str:
             "flatpak update -y --noninteractive --user || rc=$?; exit $rc"
         ),
         BACKEND_SNAP: "$SUDO snap refresh",
-        BACKEND_FIRMWARE: "$SUDO fwupdmgr update -y --no-reboot-check",
+        # Checked again right before writing: the binding may be newer than the
+        # last update check.
+        BACKEND_FIRMWARE: (
+            TPM_LUKS_SCRIPT
+            + """found=$(glc_tpm_luks)
+if [ -n "$found" ]; then
+  echo "LUKS lligat al TPM (o no comprovable); no s'instal·la cap firmware:" >&2
+  printf '%s\\n' "$found" >&2
+  exit 76
+fi
+$SUDO fwupdmgr update -y --no-reboot-check || exit $?
+if fwupdmgr get-devices --json 2>/dev/null | grep -Eq '"UpdateState"[[:space:]]*:[[:space:]]*4([^0-9]|$)'; then
+  $SUDO touch /run/reboot-needed
+fi
+exit 0"""
+        ),
     }[backend]
 
 

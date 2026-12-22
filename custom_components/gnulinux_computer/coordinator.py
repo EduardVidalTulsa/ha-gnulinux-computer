@@ -55,6 +55,7 @@ from .remote import (
     job_status_script,
     last_job_script,
     parse_job_status,
+    parse_tpm_luks,
     CONTAINERS_SCRIPT,
     DETECT_SCRIPT,
     ESIM_LIST_SCRIPT,
@@ -388,7 +389,9 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
                 return BackendResult(
                     key, error=(res.stderr.strip() or out.strip())[-500:] or f"exit {res.exit_status}"
                 )
-            return BackendResult(key, packages=parse_check(key, out))
+            return BackendResult(
+                key, packages=parse_check(key, out), tpm_luks=parse_tpm_luks(out)
+            )
 
         results = await asyncio.gather(*(one(k, t) for k, t in tools.items()))
         data.backends = {r.key: r for r in results}
