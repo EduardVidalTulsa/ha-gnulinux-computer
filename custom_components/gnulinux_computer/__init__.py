@@ -38,6 +38,7 @@ from .const import (
 )
 from .coordinator import Runtime, StatusCoordinator, UpdatesCoordinator, reboot_issue_id
 from .keys import async_use_shared_key
+from .text import text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,7 +86,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     def _runtime(call: ServiceCall) -> Runtime:
         entry = hass.config_entries.async_get_entry(call.data[ATTR_ENTRY])
         if entry is None or entry.domain != DOMAIN or not hasattr(entry, "runtime_data"):
-            raise ServiceValidationError("Ordinador desconegut o no carregat")
+            raise ServiceValidationError(text(hass, "unknown_computer"))
         return entry.runtime_data
 
     async def unit_control(call: ServiceCall) -> None:

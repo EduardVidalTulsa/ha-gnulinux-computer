@@ -29,6 +29,7 @@ from .const import (
     WOL_MIKROTIK,
 )
 from .remote import routeros_wol_command, wol_relay_script
+from .text import text
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -41,7 +42,7 @@ async def router_client(hass: HomeAssistant, opts: dict) -> LinuxClient:
         try:
             key = await hass.async_add_executor_job(load_private_key, path)
         except (OSError, ValueError) as err:
-            raise HomeAssistantError(f"No es pot llegir la clau {path}: {err}") from err
+            raise HomeAssistantError(text(hass, "key_unreadable", path=path, error=err)) from err
     return LinuxClient(
         opts[CONF_WOL_ROUTER_HOST],
         int(opts.get(CONF_WOL_ROUTER_PORT, 22)),
@@ -59,27 +60,24 @@ async def async_wake(hass: HomeAssistant, entry: ConfigEntry) -> None:
     opts = entry.options
     mac = opts.get(CONF_MAC)
     if not mac:
-        raise HomeAssistantError("No hi ha cap adreça MAC configurada per a Wake-on-LAN")
+        raise HomeAssistantError(text(hass, "no_mac"))
     broadcast = opts.get(CONF_BROADCAST) or DEFAULT_BROADCAST
     method = opts.get(CONF_WOL_METHOD)
 
     if method == WOL_COMPUTER:
         relay = hass.config_entries.async_get_entry(opts.get(CONF_WOL_RELAY_ENTRY, ""))
         if relay is None or relay.domain != DOMAIN or not hasattr(relay, "runtime_data"):
-            raise HomeAssistantError("L'ordinador pont per al Wake-on-LAN no està disponible")
+            raise HomeAssistantError(text(hass, "relay_unavailable"))
         try:
             res = await relay.runtime_data.client.run(wol_relay_script(mac, broadcast), timeout=30)
         except (CannotConnect, CommandError) as err:
-            raise HomeAssistantError(f"{relay.title} no respon: {err}") from err
+            raise HomeAssistantError(text(hass, "no_response", name=relay.title, error=err)) from err
         if not res.ok:
             raise HomeAssistantError(f"{relay.title}: {res.stderr.strip() or res.exit_status}")
         return
 
     if method == WOL_LEGACY_HA_MIKROTIK:
-        raise HomeAssistantError(
-            "El Wake-on-LAN a través de la integració MikroTik de Home Assistant ja no "
-            "existeix: tria un altre mètode a les opcions (p. ex. MikroTik per SSH)"
-        )
+        raise HomeAssistantError(text(hass, "legacy_mikrotik"))
 
     if method == WOL_MIKROTIK:
         try:
@@ -90,7 +88,7 @@ async def async_wake(hass: HomeAssistant, entry: ConfigEntry) -> None:
         try:
             res = await client.run_raw(command, timeout=20)
         except (CannotConnect, CommandError) as err:
-            raise HomeAssistantError(f"Router {client.host} no respon: {err}") from err
+            raise HomeAssistantError(text(hass, "router_no_response", host=client.host, error=err)) from err
         finally:
             await client.close()
         out = f"{res.stdout}{res.stderr}".strip()
@@ -98,4 +96,4 @@ async def async_wake(hass: HomeAssistant, entry: ConfigEntry) -> None:
             raise HomeAssistantError(f"Router {client.host}: {out or res.exit_status}")
         return
 
-    await hass.async_add_executor_job(send_magic_packet, mac, broadcast)
+    await hass.async_add_executor_job(send_magic_packet, hass, mac, broadcast)
