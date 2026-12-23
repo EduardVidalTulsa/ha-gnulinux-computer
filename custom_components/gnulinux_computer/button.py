@@ -14,6 +14,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GLConfigEntry
 from .const import CONF_COMMANDS, CONF_MACHINE_ID, POWER_REBOOT
 from .entity import GLEntity
+from .text import text
 
 
 async def async_setup_entry(
@@ -79,7 +80,9 @@ class CommandButton(GLEntity, ButtonEntity):
         res = await self.runtime.async_command(self._name, self.entry)
         if res["exit_code"] != 0:
             tail = (res["stderr"] or res["stdout"]).strip()[-300:]
-            raise HomeAssistantError(f"{self._name}: codi {res['exit_code']} {tail}")
+            raise HomeAssistantError(text(
+                    self.hass, "command_failed", name=self._name, code=res["exit_code"], output=tail
+                ))
 
 
 class RebootButton(GLEntity, ButtonEntity):
@@ -127,7 +130,7 @@ class UpdateAllButton(GLEntity, ButtonEntity):
         if not updates.pending_targets():
             return
         if updates.updating_all:
-            raise HomeAssistantError("Ja s'està actualitzant")
+            raise HomeAssistantError(text(self.hass, "already_updating"))
 
         async def _run() -> None:
             try:
