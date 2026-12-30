@@ -168,7 +168,12 @@
         "name": "ব্যবহৃত মেমরি"
       },
       "updates": {
-        "name": "অপেক্ষমাণ আপডেট"
+        "name": "অপেক্ষমাণ আপডেট",
+        "state_attributes": {
+          "containers": {
+            "name": "কন্টেইনার"
+          }
+        }
       },
       "last_check": {
         "name": "শেষ আপডেট পরীক্ষা"

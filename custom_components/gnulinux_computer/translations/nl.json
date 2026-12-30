@@ -168,7 +168,12 @@
         "name": "Geheugengebruik"
       },
       "updates": {
-        "name": "Beschikbare updates"
+        "name": "Beschikbare updates",
+        "state_attributes": {
+          "containers": {
+            "name": "Containers"
+          }
+        }
       },
       "last_check": {
         "name": "Laatste updatecontrole"

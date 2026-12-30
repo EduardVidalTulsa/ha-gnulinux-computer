@@ -168,7 +168,12 @@
         "name": "उपयोग की गई मेमोरी"
       },
       "updates": {
-        "name": "लंबित अपडेट"
+        "name": "लंबित अपडेट",
+        "state_attributes": {
+          "containers": {
+            "name": "कंटेनर"
+          }
+        }
       },
       "last_check": {
         "name": "पिछली अपडेट जाँच"

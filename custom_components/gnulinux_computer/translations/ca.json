@@ -181,7 +181,12 @@
         "name": "Memòria usada"
       },
       "updates": {
-        "name": "Actualitzacions pendents"
+        "name": "Actualitzacions pendents",
+        "state_attributes": {
+          "containers": {
+            "name": "Contenidors"
+          }
+        }
       },
       "last_check": {
         "name": "Darrera comprovació d'actualitzacions"

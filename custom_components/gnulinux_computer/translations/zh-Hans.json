@@ -168,7 +168,12 @@
         "name": "已用内存"
       },
       "updates": {
-        "name": "待处理的更新"
+        "name": "待处理的更新",
+        "state_attributes": {
+          "containers": {
+            "name": "容器"
+          }
+        }
       },
       "last_check": {
         "name": "上次检查更新"

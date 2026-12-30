@@ -181,7 +181,12 @@
         "name": "Memory used"
       },
       "updates": {
-        "name": "Pending updates"
+        "name": "Pending updates",
+        "state_attributes": {
+          "containers": {
+            "name": "Containers"
+          }
+        }
       },
       "last_check": {
         "name": "Last update check"

@@ -168,7 +168,12 @@
         "name": "Mémoire utilisée"
       },
       "updates": {
-        "name": "Mises à jour en attente"
+        "name": "Mises à jour en attente",
+        "state_attributes": {
+          "containers": {
+            "name": "Conteneurs"
+          }
+        }
       },
       "last_check": {
         "name": "Dernière vérification des mises à jour"
