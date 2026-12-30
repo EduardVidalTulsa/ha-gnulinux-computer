@@ -22,9 +22,7 @@ from . import GLConfigEntry
 from .const import BACKEND_FIRMWARE, CONF_OS_NAME
 from .coordinator import BACKEND_LABELS, INSTALL_ORDER, SYSTEM_BACKENDS, UpdatesCoordinator
 from .entity import GLEntity
-
-UP_TO_DATE = "al dia"
-
+from .text import text
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: GLConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
@@ -70,13 +68,14 @@ class _Base(GLEntity, CoordinatorEntity[UpdatesCoordinator], UpdateEntity):
         await self.coordinator.async_install(self._target)
 
 
-def _package_table(packages) -> str:
+def _package_table(hass: HomeAssistant, packages) -> str:
     rows = "\n".join(f"| {p.name} | {p.current or ''} | {p.new or ''} |" for p in packages)
-    return f"| Paquet | Actual | Nova |\n|---|---|---|\n{rows}"
+    head = " | ".join(text(hass, k) for k in ("col_package", "col_current", "col_new"))
+    return f"| {head} |\n|---|---|---|\n{rows}"
 
 
-def _plural(n: int, one: str, many: str) -> str:
-    return f"{n} {one if n == 1 else many}"
+def _plural(hass: HomeAssistant, n: int, noun: str) -> str:
+    return text(hass, f"{noun}_one" if n == 1 else f"{noun}_many", count=n)
 
 
 class SystemUpdate(_Base):
@@ -132,7 +131,7 @@ class SystemUpdate(_Base):
     @property
     def installed_version(self) -> str:
         """Pseudo version."""
-        return UP_TO_DATE
+        return text(self.hass, "up_to_date")
 
     @property
     def latest_version(self) -> str:
@@ -143,9 +142,9 @@ class SystemUpdate(_Base):
             + [f"ct:{c.key}:{c.remote_digest}" for c in auto + manual]
         )
         if not keys:
-            return UP_TO_DATE
+            return text(self.hass, "up_to_date")
         digest = hashlib.sha1("|".join(keys).encode()).hexdigest()[:6]
-        return f"{len(keys)} pendents ({digest})"
+        return text(self.hass, "pending", count=len(keys), digest=digest)
 
     @property
     def release_summary(self) -> str | None:
@@ -154,13 +153,13 @@ class SystemUpdate(_Base):
         if self.coordinator.updating_all and job is not None and job.step is not None:
             number, total, target = job.step
             label = BACKEND_LABELS.get(target, target.removeprefix("ct:"))
-            return f"Instal·lant {number}/{total}: {label}"
+            return text(self.hass, "installing", number=number, total=total, label=label)
         sources, auto, manual = self._pending()
         parts = [f"{BACKEND_LABELS.get(b.key, b.key)} {len(b.packages)}" for b in sources]
         if auto or manual:
-            parts.append(_plural(len(auto) + len(manual), "contenidor", "contenidors"))
-        text = " → ".join(parts)
-        return (text[:252] + "...") if len(text) > 255 else (text or None)
+            parts.append(_plural(self.hass, len(auto) + len(manual), "container"))
+        line = " → ".join(parts)
+        return (line[:252] + "...") if len(line) > 255 else (line or None)
 
     async def async_release_notes(self) -> str | None:
         """Install plan, then the packages of every source."""
@@ -170,49 +169,51 @@ class SystemUpdate(_Base):
         sources, auto, manual = self._pending()
         errors = [b for b in data.backends.values() if b.error]
         if not sources and not auto and not manual and not errors:
-            return "Cap actualització pendent."
+            return text(self.hass, "no_pending")
         out: list[str] = []
         steps = [
-            f"**{BACKEND_LABELS.get(b.key, b.key)}** — {_plural(len(b.packages), 'paquet', 'paquets')}"
+            f"**{BACKEND_LABELS.get(b.key, b.key)}** — {_plural(self.hass, len(b.packages), 'package')}"
             for b in sources
-        ] + [f"**Contenidor {c.name}** — `{c.image}`" for c in auto]
+        ] + [
+            f"**{text(self.hass, 'container_step', name=c.name)}** — `{c.image}`" for c in auto
+        ]
         if steps:
             out.append(
-                "*Instal·lar* ho fa tot en una sola tasca a l'ordinador, **una font darrere "
-                "l'altra i mai a la vegada**, en aquest ordre:\n\n"
+                text(self.hass, "install_intro")
+                + "\n\n"
                 + "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1))
             )
             if any(b.key in SYSTEM_BACKENDS for b in sources):
-                out.append(
-                    "Primer els paquets del sistema; si fallen, **s'atura** i no s'instal·la "
-                    "res més (ni AUR, ni Flatpak/Snap, ni contenidors). La tasca continua "
-                    "encara que Home Assistant es reiniciï."
-                )
+                out.append(text(self.hass, "system_first"))
         if manual:
             out.append(
-                "**Cal fer a mà** (contenidors que no són de compose/quadlet): "
+                text(self.hass, "manual")
+                + " "
                 + ", ".join(f"{c.name} (`{c.image}`)" for c in manual)
             )
         fw = data.backends.get(BACKEND_FIRMWARE)
         if fw and fw.packages:
-            out.append("El **firmware** (fwupd) no s'inclou: té la seva pròpia entitat.")
+            out.append(text(self.hass, "firmware_excluded"))
         for b in errors:
-            out.append(f"**Error comprovant {BACKEND_LABELS.get(b.key, b.key)}:** `{b.error}`")
+            out.append(text(self.hass, "check_error", label=BACKEND_LABELS.get(b.key, b.key)) + f" `{b.error}`")
         for b in sources:
-            out.append(f"### {BACKEND_LABELS.get(b.key, b.key)}\n\n{_package_table(b.packages)}")
+            out.append(f"### {BACKEND_LABELS.get(b.key, b.key)}\n\n{_package_table(self.hass, b.packages)}")
         if auto or manual:
             rows = "\n".join(
-                f"| {c.name} | `{c.image}` | {'sí' if c.install_command else 'no'} |"
+                f"| {c.name} | `{c.image}` | {text(self.hass, 'yes' if c.install_command else 'no')} |"
                 for c in auto + manual
             )
-            out.append(f"### Contenidors\n\n| Nom | Imatge | Automàtic |\n|---|---|---|\n{rows}")
+            head = " | ".join(text(self.hass, k) for k in ("col_name", "col_image", "col_auto"))
+            out.append(
+                f"### {text(self.hass, 'containers')}\n\n| {head} |\n|---|---|---|\n{rows}"
+            )
         return "\n\n".join(out)
 
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
         """Everything, in order."""
         if not self.coordinator.pending_targets():
             raise HomeAssistantError(
-                "No hi ha res que es pugui instal·lar automàticament (mira les notes)"
+                text(self.hass, "nothing_installable")
             )
         await self.coordinator.async_install_all()
 
@@ -255,7 +256,7 @@ class PackagesUpdate(_Base):
         """Install, unless it would lock a TPM-bound LUKS volume."""
         if self._tpm_luks:
             raise HomeAssistantError(
-                "Firmware no instal·lat: hi ha LUKS lligat al TPM (mira les notes)"
+                text(self.hass, "firmware_blocked")
             )
         await super().async_install(version, backup, **kwargs)
 
@@ -267,18 +268,18 @@ class PackagesUpdate(_Base):
     @property
     def installed_version(self) -> str:
         """Pseudo version."""
-        return UP_TO_DATE
+        return text(self.hass, "up_to_date")
 
     @property
     def latest_version(self) -> str:
         """Count + fingerprint of the pending set, so skipping works per set."""
         res = self._result
         if res is None or not res.packages:
-            return UP_TO_DATE
+            return text(self.hass, "up_to_date")
         digest = hashlib.sha1(
             "|".join(sorted(f"{p.name}={p.new}" for p in res.packages)).encode()
         ).hexdigest()[:6]
-        return f"{len(res.packages)} pendents ({digest})"
+        return text(self.hass, "pending", count=len(res.packages), digest=digest)
 
     @property
     def release_summary(self) -> str | None:
@@ -287,7 +288,7 @@ class PackagesUpdate(_Base):
         if res is None:
             return None
         if res.error:
-            return f"Error: {res.error}"[:255]
+            return text(self.hass, "error", error=res.error)[:255]
         names = ", ".join(p.name for p in res.packages)
         return names[:252] + "..." if len(names) > 255 else (names or None)
 
@@ -305,22 +306,19 @@ class PackagesUpdate(_Base):
         if res is None:
             return None
         if res.error:
-            return f"**Error:** `{res.error}`"
+            return text(self.hass, "error", error=f"`{res.error}`")
         if not res.packages:
-            return "Cap actualització pendent."
-        table = _package_table(res.packages)
+            return text(self.hass, "no_pending")
+        table = _package_table(self.hass, res.packages)
         if self._target != BACKEND_FIRMWARE:
             return table
         if self._tpm_luks:
             found = "\n".join(f"- `{v}`" for v in self._tpm_luks)
             return (
-                "**No es pot instal·lar des d'aquí:** hi ha discos LUKS que es desbloquegen "
-                f"amb el TPM (o no s'ha pogut comprovar):\n\n{found}\n\n"
-                "Un firmware nou canvia els PCR i a la pròxima arrencada demanaria la "
-                "contrasenya. Fes-ho a mà amb `sudo fwupdmgr update`, tenint la contrasenya i "
-                "un teclat a l'abast, i després torna a enrolar el TPM.\n\n" + table
+                f"{text(self.hass, 'firmware_blocked_intro')}\n\n{found}\n\n"
+                f"{text(self.hass, 'firmware_blocked_howto')}\n\n{table}"
             )
-        return "Pot caldre reiniciar perquè s'apliqui.\n\n" + table
+        return text(self.hass, "may_need_reboot") + "\n\n" + table
 
 
 class ContainerUpdate(_Base):
@@ -387,9 +385,9 @@ class ContainerUpdate(_Base):
         if c is None:
             return None
         if c.check_error:
-            return f"Error: {c.check_error}"[:255]
+            return text(self.hass, "error", error=c.check_error)[:255]
         if c.update_available and not c.install_command:
-            return "Imatge nova disponible. Contenidor no gestionat per compose/quadlet: cal recrear-lo a mà."
+            return text(self.hass, "container_manual")
         return None
 
     @property

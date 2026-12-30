@@ -28,6 +28,7 @@ from .const import (
     SHARED_KEY_COMMENT,
     SHARED_KEY_PATH,
 )
+from .text import text
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -97,7 +98,7 @@ async def async_use_shared_key(
         return "already"
     runtime = getattr(entry, "runtime_data", None)
     if runtime is None:
-        raise HomeAssistantError(f"{entry.title} no està carregat")
+        raise HomeAssistantError(text(hass, "not_loaded", name=entry.title))
 
     pubkey = await hass.async_add_executor_job(generate_key)
     blob = pubkey.split()[1]
@@ -106,7 +107,7 @@ async def async_use_shared_key(
             f"KEY={shlex.quote(pubkey)}; BLOB={shlex.quote(blob)}\n" + _INSTALL_KEY, timeout=30
         )
     except (CannotConnect, CommandError) as err:
-        raise HomeAssistantError(f"{entry.title} no respon: {err}") from err
+        raise HomeAssistantError(text(hass, "no_response", name=entry.title, error=err)) from err
     if not res.ok:
         raise HomeAssistantError(f"{entry.title}: {res.stderr.strip() or res.exit_status}")
 
@@ -124,12 +125,11 @@ async def async_use_shared_key(
         check = await test.run("true", timeout=30)
     except (CannotConnect, CommandError) as err:
         raise HomeAssistantError(
-            f"{entry.title}: la clau compartida s'ha afegit però no permet entrar ({err}); "
-            "no s'ha canviat res a Home Assistant"
+            text(hass, "shared_key_login_failed", name=entry.title, error=err)
         ) from err
     else:
         if not check.ok:
-            raise HomeAssistantError(f"{entry.title}: prova amb la clau compartida fallida")
+            raise HomeAssistantError(text(hass, "shared_key_test_failed", name=entry.title))
         removed = False
         old_blob = None
         if (

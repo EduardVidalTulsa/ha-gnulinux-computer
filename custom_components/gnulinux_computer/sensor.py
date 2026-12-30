@@ -28,6 +28,7 @@ from .const import CONF_MACHINE_ID, CONF_PUBLIC_IP, DOMAIN
 from .entity import GLEntity
 from .power import PowerValues
 from .remote import StatusData, Volume
+from .text import text
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -305,7 +306,7 @@ class UpdatesTotalSensor(_UpdatesBase):
         attrs: dict[str, Any] = {
             BACKEND_LABELS.get(k, k): len(b.packages) for k, b in data.backends.items()
         }
-        attrs["Contenidors"] = sum(1 for c in data.containers.values() if c.update_available)
+        attrs[text(self.hass, "containers")] = sum(1 for c in data.containers.values() if c.update_available)
         if errors := {k: b.error for k, b in data.backends.items() if b.error}:
             attrs["errors"] = errors
         return attrs

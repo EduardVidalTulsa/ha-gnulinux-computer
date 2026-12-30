@@ -49,7 +49,7 @@ from .registry import check_digests, locate_ip
 from .telemetry import CONF_TELEMETRY, TELEMETRY_OFF, async_report
 from .remote import (
     JOBS_RUNNING_SCRIPT,
-    PACMAN_PREFLIGHT,
+    pacman_preflight,
     JobState,
     job_start_script,
     job_status_script,
@@ -80,6 +80,7 @@ from .remote import (
     status_script,
     unit_command,
 )
+from .text import text
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -433,7 +434,7 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
         ok, message = lpac_ok(str(res.stdout))
         if not ok:
             raise HomeAssistantError(
-                f"No s'ha pogut activar el perfil eSIM: {message or res.stderr.strip()}"
+                text(self.hass, "esim_failed", error=message or res.stderr.strip())
             )
         if self.data is not None:
             try:
@@ -459,7 +460,7 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
             cts = [c for c in data.containers.values() if c.update_available]
             if cts:
                 lines.append(
-                    "- **Contenidors**: " + ", ".join(f"{c.name} ({c.image})" for c in cts)
+                    f"- **{text(self.hass, 'containers')}**: " + ", ".join(f"{c.name} ({c.image})" for c in cts)
                 )
             self.hass.bus.async_fire(
                 EVENT_UPDATES_AVAILABLE,
@@ -477,8 +478,10 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
             if self.config_entry.options.get(CONF_NOTIFY, True):
                 persistent_notification.async_create(
                     self.hass,
-                    f"{data.total} actualitzacions pendents a **{name}**:\n\n" + "\n".join(lines),
-                    title=f"Actualitzacions disponibles: {name}",
+                    text(self.hass, "updates_pending", total=data.total, name=name)
+                    + "\n\n"
+                    + "\n".join(lines),
+                    title=text(self.hass, "updates_title", name=name),
                     notification_id=notif_id,
                 )
         if keys != self._known:
@@ -492,14 +495,19 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
         if target.startswith("ct:"):
             container = data.containers.get(target[3:]) if data else None
             if container is None or not container.install_command:
-                raise HomeAssistantError("Aquest contenidor no es pot actualitzar automàticament")
+                raise HomeAssistantError(text(self.hass, "container_not_auto"))
             return container.install_command
         tool = data.tools.get(target) if data else None
         if not tool:
-            raise HomeAssistantError(f"Gestor {target} no disponible")
+            raise HomeAssistantError(text(self.hass, "manager_unavailable", target=target))
         script = install_script(target, tool)
         if target in ("pacman", "aur"):
-            script = PACMAN_PREFLIGHT + script
+            script = (
+                pacman_preflight(
+                    text(self.hass, "pacman_locked"), text(self.hass, "pacman_remove")
+                )
+                + script
+            )
         return script
 
     # ---------------------------------------------------------------- jobs
@@ -510,16 +518,18 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
         try:
             res = await self.client.run(job_start_script(job, payload), timeout=60)
         except (CannotConnect, CommandError) as err:
-            raise HomeAssistantError(f"No s'ha pogut començar l'actualització: {err}") from err
+            raise HomeAssistantError(text(self.hass, "update_start_failed", error=err)) from err
         out = str(res.stdout)
         if "@busy" in out:
             busy = out.split("@busy", 1)[1].split()[0]
             raise HomeAssistantError(
-                f"Ja hi ha una actualització en marxa a {self.config_entry.title} ({busy})"
+                text(self.hass, "update_busy", name=self.config_entry.title, job=busy)
             )
         if "@started" not in out:
             raise HomeAssistantError(
-                f"No s'ha pogut començar l'actualització: {res.stderr.strip() or out.strip()}"
+                text(
+                    self.hass, "update_start_failed", error=res.stderr.strip() or out.strip()
+                )
             )
 
     async def _wait_job(self, job: str) -> JobState:
@@ -552,7 +562,7 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
     async def async_install(self, target: str) -> None:
         """Install updates for a backend key or a container key ("ct:<key>")."""
         if not self.status.online:
-            raise HomeAssistantError(f"{self.config_entry.title} no és accessible")
+            raise HomeAssistantError(text(self.hass, "unreachable", name=self.config_entry.title))
         payload = self._install_command(target)
         try:
             st = await self._run_job(target, payload, [target])
@@ -581,9 +591,9 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
     async def async_install_all(self) -> None:
         """Install every pending update, one source after another, in one detached job."""
         if not self.status.online:
-            raise HomeAssistantError(f"{self.config_entry.title} no és accessible")
+            raise HomeAssistantError(text(self.hass, "unreachable", name=self.config_entry.title))
         if self.updating_all:
-            raise HomeAssistantError("Ja s'està actualitzant")
+            raise HomeAssistantError(text(self.hass, "already_updating"))
         targets = self.pending_targets()
         if not targets:
             return
@@ -631,7 +641,7 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
         try:
             res = await self.client.run(last_job_script(lines), timeout=60)
         except (CannotConnect, CommandError) as err:
-            raise HomeAssistantError(f"{self.config_entry.title} no respon: {err}") from err
+            raise HomeAssistantError(text(self.hass, "no_response", name=self.config_entry.title, error=err)) from err
         out = str(res.stdout)
         return parse_job_status(out) if out.strip() else None
 
@@ -670,18 +680,18 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
             (line.split()[1] for line in st.log.splitlines() if line.startswith("@@abort ")), None
         )
         if st.state == "timeout":
-            msg = "L'actualització encara no ha acabat després de 4 hores."
+            msg = text(self.hass, "update_timeout")
         elif st.state == "missing":
-            msg = "L'actualització ha desaparegut (s'ha reiniciat l'ordinador?)."
+            msg = text(self.hass, "update_missing")
         elif failed or st.rc not in (0, None):
             tail = st.log.strip()[-1500:]
-            what = ", ".join(f"{t} (codi {rc})" for t, rc in failed.items()) or f"codi {st.rc}"
-            msg = f"Ha fallat: {what}"
+            what = ", ".join(
+                f"{t} ({text(self.hass, 'exit_code', code=rc)})" for t, rc in failed.items()
+            ) or text(self.hass, "exit_code", code=st.rc)
+            msg = text(self.hass, "failed", what=what)
             if aborted:
-                msg += (
-                    f"\n\nCom que ha fallat {BACKEND_LABELS.get(aborted, aborted)}, "
-                    "no s'ha instal·lat res més (AUR, Flatpak, contenidors...)."
-                )
+                label = BACKEND_LABELS.get(aborted, aborted)
+                msg += "\n\n" + text(self.hass, "aborted", label=label)
             msg += f"\n\n```\n{tail}\n```"
         else:
             persistent_notification.async_dismiss(
@@ -691,7 +701,7 @@ class UpdatesCoordinator(DataUpdateCoordinator[UpdatesData]):
         persistent_notification.async_create(
             self.hass,
             msg,
-            title=f"Errors actualitzant {self.config_entry.title}",
+            title=text(self.hass, "errors_title", name=self.config_entry.title),
             notification_id=f"{DOMAIN}_{self.config_entry.entry_id}_errors",
         )
         raise HomeAssistantError(msg.split("\n", 1)[0])
@@ -737,7 +747,7 @@ class Runtime:
         script = (entry.options.get(CONF_COMMANDS) or {}).get(name)
         if not script:
             raise HomeAssistantError(
-                f"L'ordre '{name}' no està definida a {entry.title} (opcions de la integració)"
+                text(self.status.hass, "command_undefined", command=name, name=entry.title)
             )
         started = time.monotonic()
         try:
@@ -771,11 +781,15 @@ class Runtime:
         try:
             res = await self.client.run(SCREENSHOT_SCRIPT, timeout=60, binary=True)
         except (CannotConnect, CommandError) as err:
-            raise HomeAssistantError(f"No s'ha pogut fer la captura: {err}") from err
+            raise HomeAssistantError(text(self.status.hass, "screenshot_failed", error=err)) from err
         data = res.stdout if isinstance(res.stdout, bytes) else b""
         if not res.ok or not data.startswith(b"\x89PNG"):
             raise HomeAssistantError(
-                f"No s'ha pogut fer la captura: {res.stderr.strip() or 'sense sortida'}"
+                text(
+                    self.status.hass,
+                    "screenshot_failed",
+                    error=res.stderr.strip() or text(self.status.hass, "no_output"),
+                )
             )
         self.screenshot = data
         self.screenshot_at = dt_util.utcnow()
@@ -795,10 +809,12 @@ class Runtime:
             return
         if action not in allowed_power_options(entry.options):
             raise HomeAssistantError(
-                f"L'acció '{action}' no està permesa a {entry.title} (opcions de la integració)"
+                text(
+                    self.status.hass, "action_not_allowed", action=action, name=entry.title
+                )
             )
         if not self.status.online:
-            raise HomeAssistantError(f"{entry.title} no és accessible")
+            raise HomeAssistantError(text(self.status.hass, "unreachable", name=entry.title))
         init = self.status.data.init if self.status.data else None
         try:
             res = await self.client.run(power_script(init, action), timeout=30)
@@ -825,11 +841,11 @@ class Runtime:
         await self.status.async_request_refresh()
 
 
-def send_magic_packet(mac: str, broadcast: str) -> None:
+def send_magic_packet(hass: HomeAssistant, mac: str, broadcast: str) -> None:
     """Send a Wake-on-LAN magic packet."""
     clean = mac.replace(":", "").replace("-", "").replace(".", "")
     if len(clean) != 12:
-        raise HomeAssistantError(f"MAC invàlida: {mac}")
+        raise HomeAssistantError(text(hass, "invalid_mac", mac=mac))
     payload = bytes.fromhex("FF" * 6 + clean * 16)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)

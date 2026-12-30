@@ -1238,9 +1238,11 @@ echo "$rc" > "$J.rc"
 rm -f "$J.pid"
 """
 
-PACMAN_PREFLIGHT = r"""if [ -e /var/lib/pacman/db.lck ] && ! pgrep -x pacman >/dev/null 2>&1; then
-  echo "La base de dades de pacman està bloquejada (db.lck orfe, cap pacman en marxa)." >&2
-  echo "Comprova-ho i elimina-la: sudo rm /var/lib/pacman/db.lck" >&2
+def pacman_preflight(locked: str, remove: str) -> str:
+    """Stop early, with these two messages, if a dead pacman left its lock behind."""
+    return rf"""if [ -e /var/lib/pacman/db.lck ] && ! pgrep -x pacman >/dev/null 2>&1; then
+  echo {shlex.quote(locked)} >&2
+  echo {shlex.quote(remove)} >&2
   exit 75
 fi
 """

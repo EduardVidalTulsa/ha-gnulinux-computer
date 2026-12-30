@@ -17,6 +17,7 @@ from . import GLConfigEntry
 from .const import POWER_OFF, POWER_ON, POWER_OPTIONS, POWER_REBOOT, allowed_power_options
 from .coordinator import StatusCoordinator, UpdatesCoordinator
 from .entity import GLEntity
+from .text import text
 
 
 async def async_setup_entry(
@@ -75,7 +76,7 @@ class EsimSelect(GLEntity, CoordinatorEntity[UpdatesCoordinator], SelectEntity):
         """Enable another profile."""
         profile = next((p for p in self._profiles if p.label == option), None)
         if profile is None:
-            raise HomeAssistantError(f"Perfil eSIM desconegut: {option}")
+            raise HomeAssistantError(text(self.hass, "unknown_esim", option=option))
         if not profile.enabled:
             await self.coordinator.async_esim_enable(profile.iccid)
 
